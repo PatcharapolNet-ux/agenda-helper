@@ -239,6 +239,18 @@ textarea { resize: vertical; min-height: 62px; }
 .derived { background: var(--rail); color: var(--muted); border-style: dashed; }
 .stale input, .stale select { border-color: var(--amber); background: var(--amber-soft); }
 .staleTag { font-size: 12.5px; color: var(--amber); font-weight: 600; }
+#draftBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 18px; padding: 10px 14px;
+  border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+#draftBar[hidden] { display: none; }
+#draftBar .tx { flex: 1 1 260px; }
+/* ชื่อเอกสารหดตามเนื้อ บรรทัด "บันทึกแล้ว" ต่อท้ายชื่อแล้วกินที่ว่างที่เหลือ (ซ่อนด้วย visibility ไม่ให้ปุ่มขวาเลื่อน) */
+.topbar .top-title { flex: 0 1 auto; }
+.saved { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); padding-left: 6px; }
+.saved[hidden] { display: flex; visibility: hidden; }
+.saved .tx { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.saved .btn.link { font-size: 13px; white-space: nowrap; }
+@media (max-width: 640px) { .saved .tx > span { display: none; } }  /* จอแคบ: เหลือเครื่องหมายถูก (ชี้/แตะดูคำอธิบาย) + ปุ่มเริ่มใหม่ */
+#draftBar.made { border-color: var(--amber); background: var(--amber-soft); }
 .f.ping { animation: ping 1.2s var(--ease); }
 @keyframes ping { 0% { box-shadow: 0 0 0 6px var(--accent-soft), 0 0 0 7px var(--accent); } 100% { box-shadow: 0 0 0 6px transparent, 0 0 0 7px transparent; } }
 
@@ -351,7 +363,11 @@ button.issue:hover { background: var(--accent-soft); }
 .orgdlg h2{font-size:18px;margin:0 0 6px}
 .orgdlg select{width:100%;margin:16px 0 20px}
 .orgdlg .acts{display:flex;justify-content:flex-end;gap:8px}
-.sb-bottom #orgNote .btn.link{width:auto;padding:0 4px;font-size:13px}
+.sb-bottom #orgNote .btn.link,.sb-bottom #sbNote .btn.link{width:auto;padding:0 4px;font-size:13px}
+.newsdlg h3{font-size:15px;margin:16px 0 4px}
+.newsdlg ul{margin:6px 0 20px;padding-left:20px;line-height:1.7}
+.newsdlg .older{opacity:.75}
+.newsdlg strong{color:var(--accent);font-weight:700;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -365,7 +381,7 @@ button.issue:hover { background: var(--accent-soft); }
       <button class="btn" id="pick"><span data-ic="plus"></span>เพิ่มเทมเพลตใหม่</button>
       <button class="btn" id="fb" onclick="openFeedback()" title="เปิดแบบฟอร์มในแท็บใหม่ ระบบเติมชื่อวาระกับรุ่นให้เอง">แจ้งปัญหา / เสนอแนะ</button>
       <p class="hint" id="orgNote">หน่วยงาน: <span id="orgName">ยังไม่ได้เลือก</span><button class="btn link calm" onclick="askOrg(true)" title="เปลี่ยนหน่วยงานที่ใช้นับสถิติ">เปลี่ยน</button></p>
-      <p class="hint" id="sbNote">รุ่น 5 ต.ค. 2569 (fcac)</p>
+      <p class="hint" id="sbNote">รุ่น 6 ต.ค. 2569 (9843)<button class="btn link calm" onclick="showNews()" title="ดูว่ารุ่นนี้มีอะไรเปลี่ยน">มีอะไรใหม่</button></p>
     </div>
   </aside>
 
@@ -373,6 +389,10 @@ button.issue:hover { background: var(--accent-soft); }
     <header class="topbar">
       <button class="ib" id="tSide" aria-controls="side" aria-expanded="true" title="ซ่อน/แสดงรายการวาระ" aria-label="ซ่อนหรือแสดงรายการวาระ"><span data-ic="side"></span></button>
       <div class="top-title none" id="curName"></div>
+      <div class="saved" id="saved" hidden>
+        <span class="tx" id="savedTx" tabindex="0" title="ปิดหน้าเว็บได้เลย เปิดเอกสารนี้อีกครั้ง ข้อมูลที่กรอกไว้จะกลับมา (เฉพาะเครื่องนี้ เบราว์เซอร์นี้)"></span>
+        <button class="btn link" id="savedNew" title="ล้างทุกช่องของเอกสารนี้ แล้วเริ่มกรอกใหม่">เริ่มใหม่</button>
+      </div>
       <div class="seg" id="theme" role="radiogroup" aria-label="โหมดสี">
         <button role="radio" data-theme-v="system" aria-checked="true" title="ใช้สีตามที่ตั้งไว้ในเครื่อง"><span data-ic="sys" data-s="16"></span><span class="tx">ตามระบบ</span></button>
         <button role="radio" data-theme-v="light" aria-checked="false" title="โหมดสว่าง"><span data-ic="sun" data-s="16"></span><span class="tx">สว่าง</span></button>
@@ -384,6 +404,11 @@ button.issue:hover { background: var(--accent-soft); }
     <div class="body">
       <div class="col">
         <main class="main" id="mainScroll">
+          <div id="draftBar" role="status" hidden>
+            <span class="tx" id="draftTx"></span>
+            <button class="btn link" id="draftNew" title="ล้างทุกช่องของเอกสารนี้ แล้วเริ่มกรอกใหม่">เริ่มใหม่ (ล้างที่กรอก)</button>
+            <button class="btn link calm" id="draftHide">รับทราบ</button>
+          </div>
           <div id="hdrPanel" style="display: none;">
             <h2>หัวเอกสารและการประชุม</h2>
             <div class="panel">
@@ -434,7 +459,7 @@ button.issue:hover { background: var(--accent-soft); }
 function openFeedback(){
  const name=cur?cur.name.replace(/\.docx$/i,''):'';
  window.open("https://docs.google.com/forms/d/e/1FAIpQLScSf14Ex3pWMyMV0_mKfmT1g2OLgc-Ux4rOIGbV9AFjj82ulg/viewform?usp=pp_url&entry.1998351614=AAA&entry.950896002=BBB".replace('=AAA','='+encodeURIComponent(name))
-  .replace('=BBB','='+encodeURIComponent("รุ่น 5 ต.ค. 2569 (fcac)")),'_blank','noopener');}
+  .replace('=BBB','='+encodeURIComponent("รุ่น 6 ต.ค. 2569 (9843)")),'_blank','noopener');}
 /* ตัวนับ: กดสร้างไฟล์ 1 ครั้ง ส่งสัญญาณ 1 ครั้ง (ชื่อวาระ รุ่น หน่วยงาน) ส่งไม่ได้ก็เงียบ ไม่กระทบการสร้างไฟล์ */
 const COUNTER="https://script.google.com/macros/s/AKfycbzU6ktJXytgRJnXJWgAxRgSOBdsSQd-03M3VFXcbsw7ul3K5-mG5gAlX3L0GSeH56gSbw/exec", ORGS=["สำนักวิชาศิลปศาสตร์", "สำนักวิชาวิทยาศาสตร์", "สำนักวิชาการจัดการ", "สำนักวิชาเทคโนโลยีดิจิทัลประยุกต์", "สำนักวิชาอุตสาหกรรมเกษตร", "สำนักวิชานิติศาสตร์", "สำนักวิชาวิทยาศาสตร์เครื่องสำอาง", "สำนักวิชาวิทยาศาสตร์สุขภาพ", "สำนักวิชาพยาบาลศาสตร์", "สำนักวิชาเวชศาสตร์ชะลอวัยและฟื้นฟูสุขภาพ", "สำนักวิชาแพทยศาสตร์", "สำนักวิชาทันตแพทยศาสตร์", "สำนักวิชานวัตกรรมสังคม", "สำนักวิชาจีนวิทยา", "สำนักวิชาการแพทย์บูรณาการ", "หน่วยงานอื่น"];
 let ORG=null;
@@ -459,8 +484,33 @@ async function askOrg(force){
   d.querySelector('[data-a=ok]').onclick=()=>{if(!sel.value){sel.reportValidity();sel.focus();return;}done(true);};
   d.addEventListener('cancel',e=>{e.preventDefault();done(false);});
   document.body.appendChild(d);d.showModal();sel.focus();});}
+/* มีอะไรใหม่: เด้งครั้งเดียวต่อประกาศ เฉพาะคนที่เคยใช้ (เคยเลือกหน่วยงาน/โหมดสี) · upto = id ที่เคยเห็นแล้ว แสดงเฉพาะที่ใหม่กว่า */
+const NEWS=[{"id": "2569-10-06", "title": "รุ่น 6 ต.ค. 2569", "items": ["กรอกค้างไว้ ปิดหน้าเว็บได้ เปิดใหม่ข้อมูลยังอยู่ **(เครื่องเดิม เบราว์เซอร์เดิม)**", "ดูได้ที่แถบบน \"✓ บันทึกในเครื่องแล้ว\"", "จะทำเรื่องใหม่ กด \"เริ่มใหม่\" ข้างๆ กัน"]}];
+function showNews(upto){
+ let list=NEWS;const k=upto?NEWS.findIndex(n=>n.id===upto):-1;if(k>0)list=NEWS.slice(0,k);
+ if(!list.length)return;
+ const d=document.createElement('dialog');d.className='orgdlg newsdlg';
+ const h=document.createElement('h2');h.textContent='มีอะไรใหม่';d.appendChild(h);
+ list.forEach((n,i)=>{const t=document.createElement('h3');t.textContent=n.title;
+  const ul=document.createElement('ul');if(i)ul.className='older';
+  n.items.forEach(x=>{const li=document.createElement('li');
+   x.split('**').forEach((t,j)=>{if(!t)return;const e=document.createElement(j%2?'strong':'span');e.textContent=t;li.appendChild(e);});
+   ul.appendChild(li);});
+  d.append(t,ul);});
+ const a=document.createElement('div');a.className='acts';
+ const b=document.createElement('button');b.className='btn primary';b.textContent='รับทราบ';a.appendChild(b);d.appendChild(a);
+ const done=()=>{d.close();d.remove();};
+ b.onclick=done;d.addEventListener('cancel',e=>{e.preventDefault();done();});
+ document.body.appendChild(d);d.showModal();b.focus();}
+addEventListener('load',async()=>{try{
+ if(!NEWS.length)return;
+ const seen=await sGet('news');if(seen===NEWS[0].id)return;
+ const used=seen||(await sGet('org'))||(await sGet('ui'));
+ await sSet('news',NEWS[0].id);
+ if(used)showNews(seen);
+}catch(e){}});
 function ping(){try{
- const b=JSON.stringify({'วาระ':cur?cur.name.replace(/\.docx$/i,''):'','รุ่น':"รุ่น 5 ต.ค. 2569 (fcac)",'หน่วยงาน':ORG||''});
+ const b=JSON.stringify({'วาระ':cur?cur.name.replace(/\.docx$/i,''):'','รุ่น':"รุ่น 6 ต.ค. 2569 (9843)",'หน่วยงาน':ORG||''});
  if(!(navigator.sendBeacon&&navigator.sendBeacon(COUNTER,b)))fetch(COUNTER,{method:'POST',mode:'no-cors',body:b}).catch(()=>{});
 }catch(e){}}
 </script>
@@ -1180,13 +1230,70 @@ function renderTpls(){
   box.appendChild(d);});
 }
 
+/* ---------- งานค้าง: จำที่กรอกไว้ในเครื่อง แยกตามเทมเพลต ปิดหน้าเว็บแล้วเปิดใหม่ได้ของเดิมกลับมา ----------
+   เก็บใน IndexedDB ของเบราว์เซอร์ (ที่เดียวกับ 'ui' 'last:') ไม่ส่งไปไหน · ใช้ได้เฉพาะเครื่องเดิม เบราว์เซอร์เดิม */
+let DRAFT=null,DBASE='',DT=0;
+const draftKey=()=>'draft:'+cur.name;
+function saveDraft(){
+ clearTimeout(DT);DT=0;
+ if(!cur||!hasStore)return;
+ const s=JSON.stringify({H,M});
+ if(s===DBASE)return;            // ยังไม่ได้แตะอะไร ไม่บันทึกทับงานค้างเดิม
+ DBASE=s;
+ DRAFT={H:JSON.parse(s).H,M:JSON.parse(s).M,at:Date.now(),made:0};
+ sSet(draftKey(),DRAFT);
+ showSaved();
+}
+function showSaved(){
+ const box=$('saved');
+ if(!cur||!DRAFT){box.hidden=true;return;}
+ const d=new Date(DRAFT.at);
+ $('savedTx').innerHTML=icon('ok',14)+'<span><span class="w">บันทึกในเครื่องแล้ว </span>'+
+  String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0')+' น.</span>';
+ box.hidden=false;
+}
+const scheduleDraft=()=>{clearTimeout(DT);DT=setTimeout(saveDraft,400);};
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft();});
+addEventListener('pagehide',saveDraft);
+function whenTxt(ms){
+ const d=new Date(ms),now=new Date();
+ const hm=String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0')+' น.';
+ if(d.toDateString()===now.toDateString())return 'วันนี้ เวลา '+hm;
+ return d.getDate()+' '+MONTHS[d.getMonth()]+' '+(d.getFullYear()+543)+' เวลา '+hm;
+}
+function showDraftBar(){
+ const bar=$('draftBar');
+ if(!DRAFT){bar.hidden=true;return;}
+ bar.classList.toggle('made',!!DRAFT.made);
+ $('draftTx').textContent=DRAFT.made
+  ?'นี่คือข้อมูลชุดที่สร้างเป็นไฟล์ไปแล้ว '+whenTxt(DRAFT.made)+' — ถ้าจะทำเรื่องใหม่ กด “เริ่มใหม่” ก่อน จะได้ไม่มีข้อมูลเก่าค้าง'
+  :'เปิดงานที่กรอกค้างไว้ให้แล้ว (บันทึกล่าสุด '+whenTxt(DRAFT.at)+') กรอกต่อได้เลย';
+ bar.hidden=false;
+}
+$('draftHide').onclick=()=>{$('draftBar').hidden=true;};
+$('draftNew').onclick=$('savedNew').onclick=async()=>{
+ if(!cur||!confirm('ล้างข้อมูลที่กรอกไว้ทั้งหมดของ “'+cur.name.replace(/\.docx$/i,'')+'” แล้วเริ่มใหม่?\n(ไฟล์ที่สร้างไปแล้วไม่ได้รับผลกระทบ)'))return;
+ clearTimeout(DT);DT=0;
+ if(hasStore)await sSet(draftKey(),null);
+ DRAFT=null;H={};M=emptyModel(cur.def);FOLDED.clear();
+ seedHeader();buildForm();DBASE=JSON.stringify({H,M});
+ showDraftBar();showSaved();$('mainScroll').scrollTop=0;drawPreview();
+};
+
 async function use(t){
+ saveDraft();                    // งานของเทมเพลตที่กำลังจะสลับออก ยังไม่ทันบันทึก
  const xml=await validateTpl(t.bytes);
  cur={name:t.name,bytes:t.bytes,xml,def:parseTemplate(xml)};
  LAST=hasStore?await sGet('last:'+t.name):null;
- H={};M=emptyModel(cur.def);
+ DRAFT=hasStore?await sGet(draftKey()):null;
+ if(!(DRAFT&&DRAFT.H&&DRAFT.M))DRAFT=null;
+ H={};M=emptyModel(cur.def);FOLDED.clear();
  seedHeader();
+ // งานค้างทับค่าตั้งต้น · กลุ่มที่เทมเพลตรุ่นใหม่เพิ่มเข้ามา (งานค้างไม่มี) ใช้ค่าว่างตามปกติ
+ if(DRAFT){H=Object.assign({},DRAFT.H);M=Object.assign(M,JSON.parse(JSON.stringify(DRAFT.M)));}
  renderTpls();buildForm();
+ DBASE=JSON.stringify({H,M});
+ showDraftBar();showSaved();
  $('hdrPanel').style.display = 'block';
  $('contentPanel').style.display = 'block';
  $('welcome').style.display = 'none';
@@ -1230,6 +1337,7 @@ function buildForm(){
    $('hdrPanel').style.display = 'none';
    $('contentPanel').style.display = 'none';
    $('welcome').style.display = 'flex';
+   $('draftBar').hidden=true;$('saved').hidden=true;
    if(!UI.side){UI.side=true;applyUI();}
    update();return;
  }
@@ -1466,6 +1574,7 @@ function update(){
  }
  $('curName').textContent=cur.name.replace(/\.docx$/i,'');$('curName').classList.remove('none');
  schedulePreview();
+ scheduleDraft();
 
  const c=counts();
  markStale();
@@ -1579,6 +1688,8 @@ $('make').onclick=async()=>{
   a.click();URL.revokeObjectURL(a.href);ping();
   LAST=Object.assign({},H);
   if(hasStore)await sSet('last:'+cur.name,LAST);
+  // งานค้างยังเก็บไว้ (เผื่อแก้คำผิดแล้วสร้างใหม่) แต่ติดป้ายว่าสร้างไฟล์ไปแล้ว เปิดครั้งหน้าจะเตือนให้กดเริ่มใหม่
+  saveDraft();if(DRAFT){DRAFT.made=Date.now();if(hasStore)await sSet(draftKey(),DRAFT);}
   update();
  }catch(err){alert('สร้างไฟล์ไม่สำเร็จ: '+err.message);}
 };
